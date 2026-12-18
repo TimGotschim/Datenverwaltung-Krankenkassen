@@ -1,0 +1,22 @@
+{
+  "name": "kundenakte",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kundenakte, Kostenvoranschläge und Rechnungen für Haarersatz, ergänzend zu Develtop",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "user:add": "node scripts/user-add.js",
+    "backup": "node scripts/backup.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "express": "^5.2.1"
+  }
+}

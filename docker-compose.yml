@@ -1,0 +1,17 @@
+# Startet die App hinter Caddy, das automatisch ein HTTPS-Zertifikat holt.
+# Vorher in Caddyfile die eigene Domain eintragen.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+volumes:
+  caddy_data:
