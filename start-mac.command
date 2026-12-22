@@ -11,4 +11,5 @@ if [ ! -d node_modules ]; then
   echo "Erster Start: Programmteile werden installiert ..."
   npm ci --omit=dev
 fi
-NETZWERK=1 node src/server.js
+# caffeinate verhindert, dass der Mac einschläft, solange die App läuft.
+NETZWERK=1 caffeinate -i -s node src/server.js

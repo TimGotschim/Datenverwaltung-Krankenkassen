@@ -44,6 +44,8 @@ Die Firewall fragt beim ersten Start, ob die App im Netzwerk erreichbar sein dar
 erlauben, für öffentliche nicht. Damit die anderen Geräte die Adresse immer finden, im Router dem Haupt-PC
 eine feste IP-Adresse geben.
 
+**Ruhezustand**: Solange die App über `start-mac.command` läuft, schläft der Mac nicht ein (der Bildschirm darf aus gehen). Ein MacBook muss dafür am Netzteil hängen und aufgeklappt bleiben. Unter Windows in den Energieeinstellungen „Energiesparmodus: Nie“ wählen.
+
 **Autostart**: Windows: Verknüpfung zu `start-windows.bat` in den Autostart-Ordner legen (`Win+R` →
 `shell:startup`). Mac: Systemeinstellungen → Allgemein → Anmeldeobjekte → `start-mac.command` hinzufügen.
 
