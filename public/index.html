@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kundenakte</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%231d2bd8%22/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="login" id="login" hidden>
+  <form id="flogin">
+    <h1>Kundenakte</h1>
+    <div style="margin-bottom:12px"><label for="l_user">Benutzername</label><input id="l_user" autocomplete="username" required></div>
+    <div style="margin-bottom:12px"><label for="l_pw">Passwort</label><input id="l_pw" type="password" autocomplete="current-password" required></div>
+    <p class="err" id="l_err"></p>
+    <button class="b p" style="width:100%">Anmelden</button>
+  </form>
+</div>
+<div class="app" id="app" hidden>
+  <nav>
+    <div class="brand">Kundenakte</div>
+    <button data-v="start">Übersicht</button>
+    <button data-v="kunden">Kunden</button>
+    <button data-v="kv">Kostenvoranschläge</button>
+    <button data-v="re">Rechnungen</button>
+    <button data-v="prod">Produkte</button>
+    <button data-v="firma">Einstellungen</button>
+    <div class="user"><span id="uname"></span><br><button id="logout">Abmelden</button></div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div class="overlay" id="ov"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div id="druck"></div>
+<script src="app.js"></script>
+</body>
+</html>
