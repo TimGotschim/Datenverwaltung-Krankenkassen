@@ -8,7 +8,7 @@ const auth = require('../src/auth');
 async function setup() {
   const db = open(':memory:');
   auth.userAnlegen(db, 'tim', 'Tim', 'geheim-geheim');
-  const server = createApp(db, { cookieSecure: false }).listen(0);
+  const server = createApp(db).listen(0);
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   let cookie = '';

@@ -77,6 +77,7 @@ function vStart() {
   const reDev = D.re.filter((r) => !r.dev && r.kasse !== 'privat');
   return `<div class="top"><div><h1>Guten Tag, ${esc(D.ich.name)}</h1><p class="sub">${new Date(T() + 'T12:00').toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
   <div class="row"><button class="b" data-new="kunde">Neuer Kunde</button><button class="b p" data-new="kv">Neuer KV</button></div></div>
+  ${!D.sicherung.passwortGesetzt ? '<p class="card" style="border-color:var(--bad);margin-top:0"><b>Die Daten werden noch nicht gesichert.</b> Bitte unter <a href="#firma" data-v="firma">Einstellungen</a> ein Sicherungspasswort festlegen.</p>' : !D.sicherung.letzteOk || Date.now() - Date.parse(D.sicherung.letzteOk) > 2 * 864e5 ? '<p class="card" style="border-color:var(--warn);margin-top:0"><b>Die letzte Sicherung ist älter als 2 Tage.</b> Siehe <a href="#firma" data-v="firma">Einstellungen</a>.</p>' : ''}
   <div class="kpis">
   <div class="kpi"><b>${D.erin.filter((e) => e.d <= T()).length}</b><span>Erinnerungen fällig</span></div>
   <div class="kpi"><b>${eur(unpaid.reduce((a, r) => a + summe(r.pos, r.pct).sb, 0))}</b><span>offen bei Kunden (${unpaid.length} Rechnungen)</span></div>
@@ -145,13 +146,55 @@ function vFirma() {
   const F = [['name', 'Firmenname'], ['str', 'Straße'], ['ort', 'PLZ Ort'], ['stadt', 'Ort für Datumszeile'], ['tel', 'Telefon'], ['uid', 'UID-Zeile'], ['fn', 'Firmenbuch-Zeile'], ['bank', 'Bank'], ['iban', 'IBAN'], ['bic', 'BIC'], ['zahlungsziel', 'Zahlungsziel (Tage)', 'number']];
   return `<div class="top"><div><h1>Einstellungen</h1><p class="sub">Briefkopf für KV, Rechnung und Zahlungserinnerung</p></div></div>
   <form id="ffirma" class="card"><div class="f">${F.map(([n, l, t]) => `<div><label for="f_${n}">${l}</label><input id="f_${n}" type="${t || 'text'}" value="${esc(f[n])}"></div>`).join('')}</div>
-  <div class="row" style="justify-content:flex-end"><button class="b p">Speichern</button></div></form>`;
+  <div class="row" style="justify-content:flex-end"><button class="b p">Speichern</button></div></form>
+  <h2 style="margin:28px 0 12px">Sicherung</h2><div id="sich" class="card"><p class="empty">Lade …</p></div>`;
+}
+
+const zeit = (iso) => (iso ? new Date(iso).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
+async function ladeSicherung() {
+  const el = $('#sich'); if (!el) return;
+  let s;
+  try { s = await api('GET', '/api/sicherung'); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const alt = (iso) => !iso || Date.now() - Date.parse(iso) > 2 * 864e5;
+  el.innerHTML = `${s.passwortGesetzt ? '' : '<p class="err" style="margin-top:0"><b>Noch kein Sicherungspasswort festgelegt. Ohne Passwort wird nicht gesichert.</b></p>'}
+  <p style="margin-top:0">Die App sichert automatisch einmal am Tag, verschlüsselt, in alle erreichbaren Ordner. Eine angesteckte USB-Festplatte wird spätestens nach einer Stunde mitgesichert. Pro Ordner bleiben die letzten 30 Sicherungen.</p>
+  <table class="stack"><thead><tr><th>Ordner</th><th>Status</th><th>Letzte erfolgreiche Sicherung</th><th class="num">Anzahl</th></tr></thead><tbody>${s.ueberZiel.map((z) => `<tr><td style="word-break:break-all">${esc(z.ziel)}${z.ziel === s.standard ? '<br><span class="sub" style="font-size:13px">auf diesem PC</span>' : ''}</td><td>${z.erreichbar ? '<span class="tag t-ok">erreichbar</span>' : '<span class="tag">nicht angesteckt</span>'}</td><td>${zeit(z.letzteOk)} ${z.erreichbar && alt(z.letzteOk) ? '<span class="tag t-warn">älter als 2 Tage</span>' : ''}</td><td class="num">${z.anzahl}</td></tr>`).join('')}</tbody></table>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b" id="spr">Sicherungen prüfen</button><button class="b p" id="sjetzt">Jetzt sichern</button></div>
+  <div id="sres"></div>
+  <form id="fsich" style="margin-top:18px"><div class="f">
+  <div style="grid-column:1/-1"><label for="s_ziele">Zusätzliche Ordner, z. B. auf USB-Festplatten (einer pro Zeile)</label><textarea id="s_ziele" rows="3" placeholder="E:\\Kundenakte-Sicherung&#10;/Volumes/SICHERUNG1/Kundenakte">${esc(s.ziele.join('\n'))}</textarea>
+  <p class="sub" style="font-size:13px;margin:4px 0 0">Den Ordner auf jeder Festplatte einmal anlegen. Fehlt der Ordner, weil die Platte nicht angesteckt ist, wird er übersprungen.</p></div>
+  <div><label for="s_pw">${s.passwortGesetzt ? 'Neues Sicherungspasswort (leer lassen = unverändert)' : 'Sicherungspasswort (mind. 12 Zeichen)'}</label><input id="s_pw" type="password" autocomplete="new-password"></div>
+  <div><label for="s_pw2">Passwort wiederholen</label><input id="s_pw2" type="password" autocomplete="new-password"></div></div>
+  <p class="sub" style="font-size:14px">Ohne dieses Passwort lässt sich keine Sicherung mehr öffnen. Schreib es auf und bewahre es getrennt vom PC auf.</p>
+  <p class="err" id="s_err"></p>
+  <div class="row" style="justify-content:flex-end"><button class="b p">Sicherung einstellen</button></div></form>`;
+  $('#sjetzt').onclick = async (e) => {
+    e.target.disabled = true;
+    try { const r = await api('POST', '/api/sicherung/jetzt'); const ok = r.ergebnisse.filter((x) => x.ok).length; toast(ok ? `Gesichert in ${ok} Ordner${ok > 1 ? 'n' : ''}` : (r.ergebnisse[0]?.fehler || 'Nichts gesichert'), !ok); } catch (err) { toast(err.message, true); }
+    ladeSicherung();
+  };
+  $('#spr').onclick = async (e) => {
+    e.target.disabled = true; $('#sres').innerHTML = '<p class="empty">Prüfe …</p>';
+    try {
+      const r = await api('POST', '/api/sicherung/pruefen');
+      $('#sres').innerHTML = '<ul class="list">' + r.ergebnisse.map((x) => `<li><span class="grow" style="word-break:break-all">${esc(x.ziel)}<br><span class="sub" style="font-size:13px">${esc(x.datei || '')}</span></span>${x.ok ? `<span class="tag t-ok">lesbar: ${x.kunden} Kunden, ${x.belege} Belege</span>` : `<span class="tag t-bad">${esc(x.fehler || 'beschädigt')}</span>`}</li>`).join('') + '</ul>';
+    } catch (err) { $('#sres').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+    e.target.disabled = false;
+  };
+  $('#fsich').onsubmit = async (e) => {
+    e.preventDefault(); $('#s_err').textContent = '';
+    const pw = $('#s_pw').value, body = { ziele: $('#s_ziele').value.split(/\r?\n/) };
+    if (pw || $('#s_pw2').value) { if (pw !== $('#s_pw2').value) { $('#s_err').textContent = 'Die Passwörter stimmen nicht überein.'; return; } body.passwort = pw; }
+    try { await api('PUT', '/api/sicherung', body); toast('Gespeichert'); ladeSicherung(); } catch (err) { $('#s_err').textContent = err.message; }
+  };
 }
 
 function render() {
   if (!D) return;
   document.querySelectorAll('nav button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === view || (view === 'kunde' && b.dataset.v === 'kunden')));
   M.innerHTML = { start: vStart, kunden: vKunden, kunde: vKunde, kv: vKV, re: vRE, prod: vProd, firma: vFirma }[view]();
+  if (view === 'firma') ladeSicherung();
 }
 const go = (v, id) => { view = v; cur = id || null; const h = v === 'kunde' ? 'kunde-' + id : v; if (location.hash.slice(1) !== h) history.pushState(null, '', '#' + h); render(); window.scrollTo(0, 0); };
 

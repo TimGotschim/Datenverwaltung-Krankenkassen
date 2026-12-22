@@ -4,6 +4,10 @@ Kundenakte, Kostenvoranschläge (KV) und Rechnungen für die Haarersatz-Versorgu
 Develtop bleibt für die Abrechnung mit den Kassen zuständig. Diese App bereitet die Daten vor und
 erzeugt die Importdatei für Develtop.
 
+Die App läuft **im Geschäft, nicht im Internet**: Ein Haupt-PC speichert alle Daten, die anderen Geräte
+im Geschäft öffnen sie im Browser über das lokale Netz. Zugriffe von außerhalb des eigenen Netzes weist
+die App ab.
+
 ## Was die App kann
 
 - **Kundenstammblatt**: Stammdaten, Versicherungsnummer als eindeutiger Schlüssel, Mitversicherung
@@ -16,61 +20,94 @@ erzeugt die Importdatei für Develtop.
 - **Zahlungen**: Erinnerung zum Zahlungsziel, Zahlungserinnerung (Mahnung) im Briefformat.
 - **Drucken** von KV, Rechnung und Zahlungserinnerung im Layout der bisherigen Word-Vorlage.
 - **Develtop-Importdatei** im Format „Datenübernahme Abrechnungsservice HH“ (Stand 02/2026) mit den
-  Codetabellen T1–T5 (DHH 2.3, 2026). Fehlt eine Angabe, meldet die App das, statt eine falsche Datei zu bauen.
+  Codetabellen T1–T5 (DHH 2.3, 2026).
 - **Kundenliste als CSV** (Strichpunkt, für Excel).
-- Anmeldung pro Person, Protokoll der Änderungen in der Datenbank.
+- **Automatische, verschlüsselte Sicherung**, auch auf wechselnde USB-Festplatten.
+- Anmeldung pro Person, Protokoll der Änderungen.
 
-## Lokal ausprobieren
+## Einrichten auf dem Haupt-PC
 
-Benötigt Node.js 20 oder neuer.
+1. [Node.js](https://nodejs.org) in der LTS-Version installieren.
+2. Diesen Ordner auf den Haupt-PC kopieren, z. B. nach `C:\Kundenakte` oder `~/Kundenakte`.
+3. Starten:
+   - **Windows**: Doppelklick auf `start-windows.bat`
+   - **Mac**: Doppelklick auf `start-mac.command` (beim ersten Mal: Rechtsklick → Öffnen)
 
-```sh
-npm install
-npm run user:add -- tim "Tim"          # fragt nach dem Passwort (mind. 10 Zeichen)
-COOKIE_SECURE=false npm start           # ohne HTTPS nur für den lokalen Test
-```
+   Beim ersten Start werden die Programmteile installiert. Das Fenster zeigt danach die Adresse für die
+   anderen Geräte an, z. B. `http://192.168.1.20:3000`. Das Fenster offen lassen.
+4. **Benutzer anlegen** (für jede Person einen eigenen), in einem zweiten Terminal-Fenster im Ordner:
+   `npm run user:add -- tim "Tim"`. Derselbe Befehl setzt später ein neues Passwort.
+5. Im Browser anmelden, unter **Einstellungen** den Briefkopf prüfen und die **Sicherung einstellen**,
+   dann unter **Produkte** die Artikel anlegen.
 
-Dann <http://127.0.0.1:3000> öffnen. Zuerst unter **Produkte** die Artikel anlegen und unter
-**Einstellungen** den Briefkopf prüfen.
+Die Firewall fragt beim ersten Start, ob die App im Netzwerk erreichbar sein darf: für **private Netzwerke**
+erlauben, für öffentliche nicht. Damit die anderen Geräte die Adresse immer finden, im Router dem Haupt-PC
+eine feste IP-Adresse geben.
 
-Tests: `npm test`
+**Autostart**: Windows: Verknüpfung zu `start-windows.bat` in den Autostart-Ordner legen (`Win+R` →
+`shell:startup`). Mac: Systemeinstellungen → Allgemein → Anmeldeobjekte → `start-mac.command` hinzufügen.
 
-## Betrieb für mehrere Geräte
+## Andere Geräte im Geschäft
 
-Die Daten enthalten Gesundheitsdaten (DSGVO Art. 9). Darum:
+Nichts installieren. Im Browser die Adresse aus dem Startfenster öffnen und als Lesezeichen speichern.
+Der Haupt-PC muss dafür eingeschaltet sein und die App laufen.
 
-1. Server in der EU (z. B. ein kleiner virtueller Server in Österreich oder Deutschland),
-   mit Auftragsverarbeitungsvertrag des Anbieters.
-2. Nur über HTTPS erreichbar. `docker-compose.yml` startet die App hinter Caddy, das das Zertifikat
-   automatisch besorgt. In `Caddyfile` die eigene Domain eintragen, dann `docker compose up -d`.
-3. Benutzer anlegen: `docker compose exec app node scripts/user-add.js <login> "<Name>"`.
-   Derselbe Befehl setzt ein neues Passwort und meldet alle Geräte dieses Benutzers ab.
-4. Tägliche Sicherung, z. B. per cron:
-   `docker compose exec -T app node scripts/backup.js` (legt Sicherungen in `data/backups` ab,
-   behält die letzten 30). Die Sicherungen zusätzlich verschlüsselt außer Haus kopieren.
+## Sicherung und Schutz vor Erpressung
 
-## Einstellungen (Umgebungsvariablen)
+Unter **Einstellungen → Sicherung**:
+
+- Ein **Sicherungspasswort** festlegen (mind. 12 Zeichen). Alle Sicherungen werden damit verschlüsselt
+  (AES-256-GCM). Ohne dieses Passwort lässt sich keine Sicherung öffnen, auch nicht von uns. Das Passwort
+  aufschreiben und **getrennt vom PC** aufbewahren.
+- Die App sichert **automatisch einmal am Tag** in `data/sicherungen` auf dem Haupt-PC und in jeden weiteren
+  eingetragenen Ordner, der gerade erreichbar ist. Pro Ordner bleiben die letzten 30 Sicherungen.
+- **Zwei USB-Festplatten im Wechsel**: Auf jeder einmal den Ordner `Kundenakte` anlegen und beide Pfade
+  eintragen, z. B. `E:\Kundenakte` (Windows) oder `/Volumes/SICHERUNG1/Kundenakte` (Mac). Ist eine Platte
+  angesteckt, sichert die App spätestens nach einer Stunde auch dorthin. Danach die Platte abstecken und
+  **außer Haus** lagern, die andere mitbringen. Eine abgesteckte Platte kann ein Erpressungsprogramm
+  nicht verschlüsseln.
+- **„Sicherungen prüfen“** öffnet die neueste Sicherung in jedem Ordner probeweise und zeigt, ob sie
+  lesbar ist. Das ab und zu machen, vor allem nach dem Wechsel der Platte.
+- Die Übersicht warnt, wenn noch kein Passwort gesetzt oder die letzte Sicherung älter als 2 Tage ist.
+
+**Wiederherstellen** (App vorher beenden):
+`npm run restore -- E:\Kundenakte\kundenakte-2026-12-22-180000.kabak`
+Die bisherige Datenbank wird dabei nicht gelöscht, sondern umbenannt.
+
+**Zusätzlich auf dem Haupt-PC**:
+- Festplattenverschlüsselung einschalten: Windows **BitLocker**, Mac **FileVault**. Sonst liegen die Daten
+  bei Diebstahl des PCs offen.
+- Betriebssystem und Browser aktuell halten, eigenes Benutzerkonto mit Passwort, möglichst wenig
+  E-Mail und Surfen auf diesem PC.
+- Das WLAN im Geschäft mit WPA2/WPA3 schützen und für Kundinnen ein getrenntes Gäste-WLAN verwenden.
+
+## Technische Einstellungen (Umgebungsvariablen)
 
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
+| `NETZWERK` | aus | `1`: für andere Geräte im Netz erreichbar (setzen die Startdateien) |
 | `PORT` | `3000` | Port der App |
-| `HOST` | `127.0.0.1` | Adresse, auf der die App lauscht |
-| `DB_FILE` | `data/kundenakte.db` | SQLite-Datenbank |
-| `COOKIE_SECURE` | `true` | `false` nur für lokalen Test ohne HTTPS |
-| `BACKUP_DIR` | `backups` | Zielordner für `npm run backup` |
+| `DB_FILE` | `data/kundenakte.db` | Datenbank |
+| `BACKUP_DIR` | `data/sicherungen` | Sicherungsordner auf dem Haupt-PC |
+| `NUR_LOKAL` | an | `false` erlaubt Zugriffe von außerhalb des lokalen Netzes (nicht empfohlen) |
+| `TLS_CERT`, `TLS_KEY` | – | Pfade zu Zertifikat und Schlüssel, um im lokalen Netz HTTPS zu verwenden |
+
+Entwicklung: `npm install`, `npm test`, `npm run dev`.
 
 ## Develtop-Import
 
 - Betragsfelder rechtsbündig mit führenden Nullen, Textfelder linksbündig mit Leerzeichen (laut Develtop).
 - Preise und Versichertenanteil netto.
-- Kassencode aus Kasse und Landesstelle: ÖGK 11–19, SVS-GW 41–49, SVS-LW 50, BVAEB 07 (für alle BVAEB-Versicherten), KFA Wien 1A.
+- Kassencode aus Kasse und Landesstelle: ÖGK 11–19, SVS-GW 41–49, SVS-LW 50, BVAEB 07 (für alle
+  BVAEB-Versicherten), KFA Wien 1A.
 - Ist der Patient mitversichert, steht der Versicherte im Feld „Versicherter“ und der Patient im Feld „Angehöriger“.
 - Die Datei ist in Windows-1252 kodiert, Zeilenende CR/LF.
-- Nach dem erfolgreichen Import in Develtop „Als übertragen markieren“, damit die Rechnungen nicht doppelt exportiert werden.
+- Nach dem erfolgreichen Import in Develtop „Als übertragen markieren“, damit nichts doppelt exportiert wird.
 
 ## Aufbau
 
-- `src/app.js` – API und Regeln (Nummernkreise, Status, Erinnerungen, Export)
+- `src/app.js` – API und Regeln (Nummernkreise, Status, Erinnerungen, Export, Sicherung)
+- `src/sicherung.js` – verschlüsselte Sicherungen
 - `src/hh.js` – Develtop-Importdatei
 - `src/codes.js` – Codetabellen T1–T5, Kassen, Kostenanteile
 - `src/db.js` – Datenbankschema

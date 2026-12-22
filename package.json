@@ -10,9 +10,11 @@
   },
   "scripts": {
     "start": "node src/server.js",
+    "netzwerk": "node -e \"process.env.NETZWERK='1';require('./src/server.js')\"",
     "dev": "node --watch src/server.js",
     "user:add": "node scripts/user-add.js",
     "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
     "test": "node --test"
   },
   "dependencies": {

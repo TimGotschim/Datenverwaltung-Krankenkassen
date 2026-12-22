@@ -1,10 +1,13 @@
 'use strict';
 const path = require('node:path');
+const fs = require('node:fs');
 const express = require('express');
 const auth = require('./auth');
 const codes = require('./codes');
 const { summe } = require('./rechnen');
 const hh = require('./hh');
+const sicherung = require('./sicherung');
+const net = require('node:net');
 
 const heute = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date());
 const plusTage = (iso, tage) => {
@@ -20,14 +23,29 @@ const FIRMA_STANDARD = {
   bank: 'Raika St. Pölten', iban: 'AT21 3258 5000 0124 0126', bic: 'RLNWATWWOBG', zahlungsziel: 14,
 };
 
+// Nur Geräte aus dem eigenen Netz (und der PC selbst) dürfen zugreifen.
+const LOKAL = new net.BlockList();
+for (const [a, p] of [['127.0.0.0', 8], ['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['169.254.0.0', 16]]) LOKAL.addSubnet(a, p, 'ipv4');
+for (const [a, p] of [['::1', 128], ['fc00::', 7], ['fe80::', 10]]) LOKAL.addSubnet(a, p, 'ipv6');
+function istLokal(ip) {
+  if (!ip) return false;
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+  if (v4) return LOKAL.check(v4[1], 'ipv4');
+  return LOKAL.check(ip, net.isIPv6(ip) ? 'ipv6' : 'ipv4');
+}
+
 class Fehler extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
 }
 
-function createApp(db, { cookieSecure = true } = {}) {
+function createApp(db, { cookieSecure = 'auto', nurLokal = true, backupDir = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', process.env.TRUST_PROXY || 'loopback, uniquelocal');
+
+  app.use((req, res, next) => {
+    if (nurLokal && !istLokal(req.socket.remoteAddress)) return res.status(403).type('text').send('Zugriff nur aus dem Netz des Geschäfts.');
+    next();
+  });
 
   app.use((req, res, next) => {
     res.set({
@@ -48,7 +66,8 @@ function createApp(db, { cookieSecure = true } = {}) {
     return m ? m[1] : null;
   };
   const setCookie = (res, token, maxAge) => {
-    res.append('Set-Cookie', `ka_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${cookieSecure ? '; Secure' : ''}`);
+    const secure = cookieSecure === 'auto' ? res.req.secure : cookieSecure;
+    res.append('Set-Cookie', `ka_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
   };
 
   // --- Anmeldung -------------------------------------------------------------
@@ -106,6 +125,7 @@ function createApp(db, { cookieSecure = true } = {}) {
       ich: req.user,
       heute: heute(),
       firma: firma(),
+      sicherung: (() => { const e = sicherungEinstellungen(db); const t = Object.values(e.zielOk || {}).sort().at(-1) || null; return { passwortGesetzt: !!e.passwort, letzteOk: t }; })(),
       codes: { KASSEN: codes.KASSEN, ANTEIL: codes.ANTEIL, BL: codes.BL, KAT: Object.keys(codes.KAT), VART: codes.VART, ETYP: codes.ETYP, KV_STATUS: codes.KV_STATUS },
       kunden: db.prepare('SELECT * FROM kunden ORDER BY nn, vn').all(),
       prod: db.prepare('SELECT id, nr, name, kat, preis_cent, ust, monate, vart, aktiv FROM produkte ORDER BY kat, name').all()
@@ -385,6 +405,52 @@ function createApp(db, { cookieSecure = true } = {}) {
     res.send('\ufeff' + zeilen.join('\r\n') + '\r\n');
   });
 
+  // --- Sicherung ----------------------------------------------------------------
+  const sStatus = () => {
+    const e = sicherungEinstellungen(db);
+    const ziele = alleZiele(db, backupDir);
+    return {
+      passwortGesetzt: !!e.passwort, ziele: e.ziele, standard: backupDir,
+      letzte: e.letzte || null,
+      ueberZiel: ziele.map((z) => {
+        const dateien = sicherung.sicherungenIn(z);
+        return { ziel: z, erreichbar: fs.existsSync(z), anzahl: dateien.length, neueste: dateien.at(-1) || null, letzteOk: e.zielOk?.[z] || null };
+      }),
+    };
+  };
+  app.get('/api/sicherung', (req, res) => res.json(sStatus()));
+  app.put('/api/sicherung', (req, res) => {
+    const e = sicherungEinstellungen(db);
+    const b = req.body || {};
+    if (Array.isArray(b.ziele)) {
+      e.ziele = [...new Set(b.ziele.map((z) => String(z).trim()).filter(Boolean))].slice(0, 10);
+      if (e.ziele.some((z) => !path.isAbsolute(z))) throw new Fehler(400, 'Bitte vollständige Ordnerpfade angeben, z. B. E:\\Kundenakte-Sicherung oder /Volumes/SICHERUNG1/Kundenakte.');
+    }
+    if (b.passwort !== undefined) {
+      if (String(b.passwort).length < 12) throw new Fehler(400, 'Das Sicherungspasswort braucht mindestens 12 Zeichen.');
+      e.passwort = String(b.passwort);
+    }
+    speichereSicherung(db, e);
+    log(req, 'sicherung_einstellungen');
+    res.json(sStatus());
+  });
+  app.post('/api/sicherung/jetzt', async (req, res) => {
+    const r = await sicherungAusfuehren(db, backupDir);
+    log(req, 'sicherung_manuell');
+    res.json({ ergebnisse: r, status: sStatus() });
+  });
+  app.post('/api/sicherung/pruefen', (req, res) => {
+    const e = sicherungEinstellungen(db);
+    if (!e.passwort) throw new Fehler(400, 'Kein Sicherungspasswort festgelegt.');
+    const ergebnisse = alleZiele(db, backupDir).map((z) => {
+      const neueste = sicherung.sicherungenIn(z).at(-1);
+      if (!neueste) return { ziel: z, ok: false, fehler: fs.existsSync(z) ? 'Noch keine Sicherung' : 'Ordner nicht erreichbar' };
+      try { return { ziel: z, datei: neueste, ...sicherung.pruefen(path.join(z, neueste), e.passwort) }; } catch (err) { return { ziel: z, datei: neueste, ok: false, fehler: err.message }; }
+    });
+    log(req, 'sicherung_pruefen');
+    res.json({ ergebnisse });
+  });
+
   // --- Oberfläche --------------------------------------------------------------
   app.use(express.static(path.join(__dirname, '..', 'public'), { index: 'index.html' }));
 
@@ -400,4 +466,34 @@ function createApp(db, { cookieSecure = true } = {}) {
   return app;
 }
 
-module.exports = { createApp, heute, plusTage };
+function sicherungEinstellungen(db) {
+  const r = db.prepare("SELECT value FROM settings WHERE key = 'sicherung'").get();
+  return { ziele: [], passwort: '', ...(r ? JSON.parse(r.value) : {}) };
+}
+function speichereSicherung(db, e) {
+  db.prepare("INSERT INTO settings (key, value) VALUES ('sicherung', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(e));
+}
+const alleZiele = (db, backupDir) => [...new Set([backupDir, ...sicherungEinstellungen(db).ziele].filter(Boolean))];
+
+// Sichert in alle erreichbaren Ziele und merkt sich pro Ziel den letzten Erfolg.
+async function sicherungAusfuehren(db, backupDir, jetzt = new Date()) {
+  const e = sicherungEinstellungen(db);
+  if (!e.passwort) return [{ ok: false, fehler: 'Kein Sicherungspasswort festgelegt.' }];
+  if (backupDir) fs.mkdirSync(backupDir, { recursive: true });
+  const ergebnisse = await sicherung.erstellen(db, { ziele: alleZiele(db, backupDir), passwort: e.passwort, jetzt });
+  const neu = sicherungEinstellungen(db);
+  neu.zielOk = { ...(neu.zielOk || {}) };
+  for (const r of ergebnisse) if (r.ok) neu.zielOk[r.ziel] = jetzt.toISOString();
+  neu.letzte = { zeit: jetzt.toISOString(), ergebnisse: ergebnisse.map(({ ziel, ok, fehler, fehlt }) => ({ ziel, ok, fehler, fehlt })) };
+  speichereSicherung(db, neu);
+  return ergebnisse;
+}
+
+// Ist für irgendein erreichbares Ziel die letzte Sicherung älter als stunden?
+function sicherungFaellig(db, backupDir, stunden = 24, jetzt = Date.now()) {
+  const e = sicherungEinstellungen(db);
+  if (!e.passwort) return false;
+  return alleZiele(db, backupDir).some((z) => fs.existsSync(z) && (!e.zielOk?.[z] || jetzt - Date.parse(e.zielOk[z]) > stunden * 3600e3));
+}
+
+module.exports = { createApp, heute, plusTage, istLokal, sicherungAusfuehren, sicherungFaellig };

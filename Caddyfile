@@ -1,3 +1,0 @@
-kundenakte.example.at {
-  reverse_proxy app:3000
-}
