@@ -49,6 +49,28 @@ eine feste IP-Adresse geben.
 **Autostart**: Windows: Verknüpfung zu `start-windows.bat` in den Autostart-Ordner legen (`Win+R` →
 `shell:startup`). Mac: Systemeinstellungen → Allgemein → Anmeldeobjekte → `start-mac.command` hinzufügen.
 
+## Updates
+
+Neue Versionen kommen über GitHub. Der Branch `main` enthält immer die freigegebene Version.
+
+**Einmalig auf dem Haupt-PC**: [Git für Windows](https://git-scm.com/download/win) installieren (Standardeinstellungen),
+dann in der Eingabeaufforderung:
+
+```
+cd C:\
+git clone https://github.com/TimGotschim/Datenverwaltung-Krankenkassen.git Kundenakte
+```
+
+Beim ersten Mal öffnet sich ein Browserfenster für die Anmeldung bei GitHub. Danach `start-windows.bat` starten.
+
+**Update einspielen**: Doppelklick auf `update-windows.bat`. Es sichert zuerst, lädt dann die neue Version
+und installiert die Programmteile. Danach das Fenster der Kundenakte schließen und `start-windows.bat` neu
+starten. Der Ordner `data` (Datenbank, Benutzer, Sicherungen) wird von Updates nie verändert.
+
+**Wurde die App vorher per ZIP eingerichtet**: App-Fenster schließen, den alten Ordner in `Kundenakte-alt`
+umbenennen, wie oben klonen, dann den Ordner `data` aus `Kundenakte-alt` nach `C:\Kundenakte` kopieren und
+`start-windows.bat` starten. Wenn alles da ist, `Kundenakte-alt` löschen.
+
 ## Andere Geräte im Geschäft
 
 Nichts installieren. Im Browser die Adresse aus dem Startfenster öffnen und als Lesezeichen speichern.
