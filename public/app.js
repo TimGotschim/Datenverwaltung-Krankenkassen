@@ -2,6 +2,7 @@
 (() => {
 let D = null; // alle Daten vom Server
 let view = 'start', cur = null;
+const IPAD = window.KundenakteIPad || null; // gesetzt in der eigenständigen iPad-Version (ipad/)
 const $ = (s, r = document) => r.querySelector(s);
 const M = $('#main'), OV = $('#ov'), DLG = $('#dlg');
 
@@ -34,6 +35,12 @@ function toast(msg, bad) {
 }
 
 async function api(method, url, body) {
+  if (IPAD) {
+    const r = await IPAD.anfrage(method, url, body);
+    if (r.status === 401) { zeigeLogin(); throw new Error('Nicht angemeldet'); }
+    if (r.status >= 400) { const e = new Error(r.body.fehler); e.data = r.body; throw e; }
+    return r.body;
+  }
   const r = await fetch(url, {
     method, credentials: 'same-origin',
     headers: { 'X-Kundenakte': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -50,15 +57,18 @@ async function tun(fn) {
 }
 
 // --- Anmeldung -------------------------------------------------------------------
-function zeigeLogin() { $('#app').hidden = true; $('#login').hidden = false; close(); $('#l_user').focus(); }
-$('#flogin').onsubmit = async (e) => {
+function zeigeLogin() {
+  $('#app').hidden = true; $('#login').hidden = false; close();
+  if (IPAD) { D = null; M.innerHTML = DLG.innerHTML = $('#druck').innerHTML = ''; IPAD.sperrbildschirm(); } else $('#l_user').focus();
+}
+if (!IPAD) $('#flogin').onsubmit = async (e) => {
   e.preventDefault(); $('#l_err').textContent = '';
   try {
     await api('POST', '/api/login', { login: $('#l_user').value, passwort: $('#l_pw').value });
     $('#l_pw').value = ''; await start();
   } catch (err) { $('#l_err').textContent = err.message; }
 };
-$('#logout').onclick = async () => { await api('POST', '/api/logout').catch(() => {}); D = null; zeigeLogin(); };
+$('#logout').onclick = async () => { if (IPAD) return IPAD.sperren(); await api('POST', '/api/logout').catch(() => {}); D = null; zeigeLogin(); };
 
 // --- Ansichten -------------------------------------------------------------------
 const kvTag = (s) => `<span class="tag ${s === 'bewilligt' ? 't-ok' : s === 'abgelehnt' ? 't-bad' : s === 'eingereicht' ? 't-warn' : ''}">${esc(s)}</span>`;
@@ -77,7 +87,7 @@ function vStart() {
   const reDev = D.re.filter((r) => !r.dev && r.kasse !== 'privat');
   return `<div class="top"><div><h1>Guten Tag, ${esc(D.ich.name)}</h1><p class="sub">${new Date(T() + 'T12:00').toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
   <div class="row"><button class="b" data-new="kunde">Neuer Kunde</button><button class="b p" data-new="kv">Neuer KV</button></div></div>
-  ${!D.sicherung.passwortGesetzt ? '<p class="card" style="border-color:var(--bad);margin-top:0"><b>Die Daten werden noch nicht gesichert.</b> Bitte unter <a href="#firma" data-v="firma">Einstellungen</a> ein Sicherungspasswort festlegen.</p>' : !D.sicherung.letzteOk || Date.now() - Date.parse(D.sicherung.letzteOk) > 2 * 864e5 ? '<p class="card" style="border-color:var(--warn);margin-top:0"><b>Die letzte Sicherung ist älter als 2 Tage.</b> Siehe <a href="#firma" data-v="firma">Einstellungen</a>.</p>' : ''}
+  ${IPAD ? IPAD.hinweis(D) : !D.sicherung.passwortGesetzt ? '<p class="card" style="border-color:var(--bad);margin-top:0"><b>Die Daten werden noch nicht gesichert.</b> Bitte unter <a href="#firma" data-v="firma">Einstellungen</a> ein Sicherungspasswort festlegen.</p>' : !D.sicherung.letzteOk || Date.now() - Date.parse(D.sicherung.letzteOk) > 2 * 864e5 ? '<p class="card" style="border-color:var(--warn);margin-top:0"><b>Die letzte Sicherung ist älter als 2 Tage.</b> Siehe <a href="#firma" data-v="firma">Einstellungen</a>.</p>' : ''}
   <div class="kpis">
   <div class="kpi"><b>${D.erin.filter((e) => e.d <= T()).length}</b><span>Erinnerungen fällig</span></div>
   <div class="kpi"><b>${eur(unpaid.reduce((a, r) => a + summe(r.pos, r.pct).sb, 0))}</b><span>offen bei Kunden (${unpaid.length} Rechnungen)</span></div>
@@ -92,7 +102,7 @@ function vStart() {
 }
 
 function vKunden() {
-  return `<div class="top"><div><h1>Kunden</h1><p class="sub">${D.kunden.length} Kunden</p></div><div class="row"><input class="search" id="q" placeholder="Name, Kasse, Vers.-Nr. suchen" aria-label="Suchen"><a class="b" href="/api/export/kunden.csv">CSV-Export</a><button class="b p" data-new="kunde">Neuer Kunde</button></div></div>
+  return `<div class="top"><div><h1>Kunden</h1><p class="sub">${D.kunden.length} Kunden</p></div><div class="row"><input class="search" id="q" placeholder="Name, Kasse, Vers.-Nr. suchen" aria-label="Suchen">${IPAD ? '<button class="b" id="kimp">Liste einlesen</button>' : ''}<a class="b" href="/api/export/kunden.csv">CSV-Export</a><button class="b p" data-new="kunde">Neuer Kunde</button></div></div>
   ${D.kunden.length ? `<table class="stack" id="kt"><thead><tr><th>Nr.</th><th>Name</th><th>Vers.-Nr.</th><th>Kasse</th><th>Telefon</th><th>Offen</th></tr></thead><tbody>${D.kunden.map((k) => {
     const o = D.erin.filter((e) => e.k === k.id).length;
     return `<tr class="click" data-k="${k.id}" data-s="${esc((k.nr + ' ' + name(k) + ' ' + k.kasse + ' ' + k.sv + ' ' + k.sv.replace(/\D/g, '') + ' ' + k.hvsv + ' ' + k.hvsv.replace(/\D/g, '')).toLowerCase())}"><td>${esc(k.nr)}</td><td><b>${esc(name(k))}</b>${k.hvsv ? ' <span class="tag t-acc">mitversichert</span>' : ''}</td><td>${esc(k.sv)}</td><td>${esc(k.kasse)}</td><td>${esc(k.tel)}</td><td>${o ? `<span class="tag t-warn">${o} Erinnerung${o > 1 ? 'en' : ''}</span>` : ''}</td></tr>`;
@@ -153,6 +163,7 @@ function vFirma() {
 const zeit = (iso) => (iso ? new Date(iso).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
 async function ladeSicherung() {
   const el = $('#sich'); if (!el) return;
+  if (IPAD) return IPAD.sicherungAnsicht(el, D);
   let s;
   try { s = await api('GET', '/api/sicherung'); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   const alt = (iso) => !iso || Date.now() - Date.parse(iso) > 2 * 864e5;
@@ -346,11 +357,18 @@ async function showHH() {
   const n = d.belege.length;
   open(`<h2 style="margin-bottom:8px">Importdatei für Develtop</h2><p class="sub" style="margin-top:0">${n ? `${n} Kassenrechnung(en): ${esc(d.belege.map((b) => b.nr).join(', '))}. Format „Datenübernahme Abrechnungsservice HH“, Codes nach DHH 2.3.` : 'Alle Kassenrechnungen sind schon in Develtop.'}</p>
   ${n ? `<textarea rows="10" readonly style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto">${esc(d.text)}</textarea>
-  <ol style="font-size:15px;padding-left:20px"><li>Datei herunterladen und in Develtop importieren.</li><li>Wenn der Import geklappt hat: „Als übertragen markieren“.</li></ol>` : ''}
-  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b" data-close>Schließen</button>${n ? '<a class="b" href="/api/export/develtop">Datei herunterladen</a><button class="b p" id="mk">Als übertragen markieren</button>' : ''}</div>`);
+  <ol style="font-size:15px;padding-left:20px"><li>${IPAD ? 'Datei per AirDrop an den Mac senden und dort in Develtop importieren.' : 'Datei herunterladen und in Develtop importieren.'}</li><li>Wenn der Import geklappt hat: „Als übertragen markieren“.</li></ol>` : ''}
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b" data-close>Schließen</button>${n ? `${IPAD ? '<button class="b p" id="hhs">Per AirDrop senden</button>' : '<a class="b" href="/api/export/develtop">Datei herunterladen</a>'}<button class="b ${IPAD ? '' : 'p'}" id="mk">Als übertragen markieren</button>` : ''}</div>`);
+  if (IPAD && n) await IPAD.teilenVorbereiten($('#hhs', DLG), '/api/export/develtop');
   const mk = $('#mk', DLG);
   if (mk) mk.onclick = () => tun(() => api('POST', '/api/export/develtop/uebertragen', { ids: d.belege.map((b) => b.id) })).then(() => { close(); toast('Als übertragen markiert'); });
 }
+
+if (IPAD) document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="/api/"]');
+  if (a) { e.preventDefault(); IPAD.dateiDialog(a.getAttribute('href')); }
+  if (e.target.id === 'kimp') IPAD.importDialog();
+});
 
 // --- Ereignisse ------------------------------------------------------------------
 document.addEventListener('click', async (e) => {
@@ -398,5 +416,6 @@ async function start() {
   $('#login').hidden = true; $('#app').hidden = false; $('#uname').textContent = D.ich.name;
   fromHash();
 }
-start();
+if (IPAD) IPAD.start({ $, esc, eur, zeit, api, open, close, toast, tun, start, zeigeLogin, DLG });
+else start();
 })();

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kundenakte">
+<title>Kundenakte</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="ipad.css">
+</head>
+<body>
+<div class="login" id="login"><div id="sperre" class="sperre"></div></div>
+<div class="app" id="app" hidden>
+  <nav>
+    <div class="brand">Kundenakte</div>
+    <button data-v="start">Übersicht</button>
+    <button data-v="kunden">Kunden</button>
+    <button data-v="kv">Kostenvoranschläge</button>
+    <button data-v="re">Rechnungen</button>
+    <button data-v="prod">Produkte</button>
+    <button data-v="firma">Einstellungen</button>
+    <div class="user"><span id="uname"></span><br><button id="logout">Sperren</button></div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div class="overlay" id="ov"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div id="druck"></div>
+<script src="ipad.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

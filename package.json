@@ -15,10 +15,17 @@
     "user:add": "node scripts/user-add.js",
     "backup": "node scripts/backup.js",
     "restore": "node scripts/restore.js",
-    "test": "node --test"
+    "test": "node --test",
+    "ipad": "node scripts/ipad-bauen.js"
   },
   "dependencies": {
     "better-sqlite3": "^12.4.1",
     "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "@noble/hashes": "2.5.1",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "sql.js": "1.17.0"
   }
 }
