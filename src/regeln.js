@@ -16,7 +16,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const FIRMA_STANDARD = {
   name: 'Frisör Gotschim GmbH', str: 'Klostergasse 3', ort: '3100 St. Pölten', stadt: 'St. Pölten',
   tel: '02742/352007', uid: 'UID ATU 19831001', fn: 'FN 102071f Landesgericht St. Pölten',
-  bank: 'Raika St. Pölten', iban: 'AT21 3258 5000 0124 0126', bic: 'RLNWATWWOBG', zahlungsziel: 14,
+  // Bankverbindung absichtlich leer: Der Code ist öffentlich, eingetragen wird sie unter Einstellungen.
+  bank: '', iban: '', bic: '', zahlungsziel: 14,
 };
 
 class Fehler extends Error {

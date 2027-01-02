@@ -88,6 +88,7 @@ function vStart() {
   return `<div class="top"><div><h1>Guten Tag, ${esc(D.ich.name)}</h1><p class="sub">${new Date(T() + 'T12:00').toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
   <div class="row"><button class="b" data-new="kunde">Neuer Kunde</button><button class="b p" data-new="kv">Neuer KV</button></div></div>
   ${IPAD ? IPAD.hinweis(D) : !D.sicherung.passwortGesetzt ? '<p class="card" style="border-color:var(--bad);margin-top:0"><b>Die Daten werden noch nicht gesichert.</b> Bitte unter <a href="#firma" data-v="firma">Einstellungen</a> ein Sicherungspasswort festlegen.</p>' : !D.sicherung.letzteOk || Date.now() - Date.parse(D.sicherung.letzteOk) > 2 * 864e5 ? '<p class="card" style="border-color:var(--warn);margin-top:0"><b>Die letzte Sicherung ist älter als 2 Tage.</b> Siehe <a href="#firma" data-v="firma">Einstellungen</a>.</p>' : ''}
+  ${D.firma.iban ? '' : '<p class="card" style="border-color:var(--warn);margin-top:0"><b>Die Bankverbindung fehlt noch.</b> Bitte unter <a href="#firma" data-v="firma">Einstellungen</a> eintragen, sonst steht sie nicht auf Rechnungen.</p>'}
   <div class="kpis">
   <div class="kpi"><b>${D.erin.filter((e) => e.d <= T()).length}</b><span>Erinnerungen fällig</span></div>
   <div class="kpi"><b>${eur(unpaid.reduce((a, r) => a + summe(r.pos, r.pct).sb, 0))}</b><span>offen bei Kunden (${unpaid.length} Rechnungen)</span></div>
@@ -233,7 +234,7 @@ function paper(doc, type) {
   ${type === 'mahn' ? `<p style="margin-top:22px">Wir dürfen Sie freundlich daran erinnern, dass der Betrag von <b>€ ${n2(s.sb)}</b> aus unserer Rechnung ${esc(doc.nr)} vom ${de(doc.datum)} noch offen ist. Bitte überweisen Sie ihn innerhalb von ${Number(F.zahlungsziel) || 14} Tagen.</p>` : ''}
   ${type === 're' && doc.pct > 0 ? `<p style="margin-top:22px">Bitte überweisen Sie € ${n2(s.sb)} innerhalb von ${Number(F.zahlungsziel) || 14} Tagen.</p>` : ''}
   <p style="text-align:center;margin-top:36px">Hochachtungsvoll</p>
-  <div style="text-align:center;font-family:Arial,sans-serif;font-size:12px;margin-top:18px">Bankverbindung: ${esc(F.bank)} · BIC: ${esc(F.bic)} · IBAN: ${esc(F.iban)}</div>
+  <div style="text-align:center;font-family:Arial,sans-serif;font-size:12px;margin-top:18px">${F.iban ? `Bankverbindung: ${esc(F.bank)} · BIC: ${esc(F.bic)} · IBAN: ${esc(F.iban)}` : ''}</div>
   ${type !== 'mahn' && doc.kasse !== 'privat' ? '<p style="font-family:Arial,sans-serif;font-size:11px;color:#777;text-align:center;margin:10px 0 0">Beilage: Kopie des Verordnungsscheins</p>' : ''}</div>`;
 }
 const drucken = (html) => { $('#druck').innerHTML = html; window.print(); };
@@ -258,7 +259,7 @@ function showKV(id) {
 
 function showRE(id, mahn) {
   const r = RE(id); if (!r) return;
-  open(`<div class="row" style="justify-content:space-between;margin-bottom:14px"><h2>${esc(r.nr)}</h2><span>${reTag(r)}</span></div>${paper(r, mahn ? 'mahn' : 're')}
+  open(`<div class="row" style="justify-content:space-between;margin-bottom:14px"><h2>${esc(r.nr)}</h2><span>${reTag(r)}</span></div>${D.firma.iban ? '' : '<p class="err" style="margin-top:0">Die Bankverbindung fehlt noch. Bitte zuerst unter Einstellungen eintragen, sonst steht sie nicht auf dem Ausdruck.</p>'}${paper(r, mahn ? 'mahn' : 're')}
   <div class="row" style="margin-top:16px;gap:20px"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:15px"><input type="checkbox" id="rb" style="width:20px;height:20px" ${r.bezahlt ? 'checked' : ''}> bezahlt${r.bezahlt_am ? ' am ' + de(r.bezahlt_am) : ''}</label>
   ${r.kasse !== 'privat' ? `<label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:15px"><input type="checkbox" id="rd" style="width:20px;height:20px" ${r.dev ? 'checked' : ''}> in Develtop übertragen</label>` : ''}</div>
   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="b" data-close>Schließen</button><button class="b" id="rpr">Drucken</button>${!r.bezahlt && !mahn ? `<button class="b p" data-mahn="${r.id}">Zahlungserinnerung erstellen</button>` : ''}${mahn ? `<button class="b" data-re="${r.id}">Zur Rechnung</button>` : ''}</div>`);
