@@ -1,8 +1,10 @@
 # Veröffentlicht das Programm der iPad-Version (ohne Kundendaten) auf GitHub Pages.
-# Nur von Hand startbar: Actions → iPad-Version veröffentlichen → Run workflow.
+# Läuft bei jeder Änderung in main, auch von Hand startbar.
 # Voraussetzung: Settings → Pages → Source: GitHub Actions.
 name: iPad-Version veröffentlichen
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

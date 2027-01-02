@@ -37,7 +37,7 @@ die App ab.
    anderen Geräte an, z. B. `http://192.168.1.20:3000`. Das Fenster offen lassen.
 4. **Benutzer anlegen** (für jede Person einen eigenen), in einem zweiten Terminal-Fenster im Ordner:
    `npm run user:add -- tim "Tim"`. Derselbe Befehl setzt später ein neues Passwort.
-5. Im Browser anmelden, unter **Einstellungen** den Briefkopf prüfen und die **Sicherung einstellen**,
+5. Im Browser anmelden, unter **Einstellungen** den Briefkopf prüfen, die Bankverbindung eintragen und die **Sicherung einstellen**,
    dann unter **Produkte** die Artikel anlegen.
 
 Die Firewall fragt beim ersten Start, ob die App im Netzwerk erreichbar sein darf: für **private Netzwerke**
@@ -126,8 +126,8 @@ einem der beiden Geräte schreiben, sonst gibt es Rechnungsnummern doppelt.
 - **Sperre**: nach 10 Minuten ohne Eingabe. Nicht gespeicherte Formulare gehen dabei verloren.
 - **Updates**: Steht eine neue Version bereit, erscheint sie unter Einstellungen („Neue Programmversion aktivieren“).
 
-Bauen: `npm ci && npm run ipad` erzeugt `dist-ipad/` (statische Dateien, brauchen HTTPS). Veröffentlichen: von Hand über
-die GitHub Action „iPad-Version veröffentlichen“.
+Bauen: `npm ci && npm run ipad` erzeugt `dist-ipad/` (statische Dateien, brauchen HTTPS). Jede Änderung in `main`
+veröffentlicht die GitHub Action „iPad-Version veröffentlichen“ automatisch.
 
 ## Technische Einstellungen (Umgebungsvariablen)
 
