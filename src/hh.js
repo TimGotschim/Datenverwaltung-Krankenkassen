@@ -73,7 +73,7 @@ function erzeugen(belege, { startScheinnr = 1 } = {}) {
 
 // "8-Bit-ASCII": Umlaute als Windows-1252/Latin-1.
 function alsLatin1(text) {
-  return Buffer.from(text.replace(/[^\x00-\xff]/g, '?'), 'latin1');
+  return Uint8Array.from(text, (c) => (c.charCodeAt(0) > 255 ? 63 : c.charCodeAt(0)));
 }
 
 module.exports = { erzeugen, alsLatin1, HHFehler };

@@ -37,7 +37,7 @@ die App ab.
    anderen Geräte an, z. B. `http://192.168.1.20:3000`. Das Fenster offen lassen.
 4. **Benutzer anlegen** (für jede Person einen eigenen), in einem zweiten Terminal-Fenster im Ordner:
    `npm run user:add -- tim "Tim"`. Derselbe Befehl setzt später ein neues Passwort.
-5. Im Browser anmelden, unter **Einstellungen** den Briefkopf prüfen und die **Sicherung einstellen**,
+5. Im Browser anmelden, unter **Einstellungen** den Briefkopf prüfen, die Bankverbindung eintragen und die **Sicherung einstellen**,
    dann unter **Produkte** die Artikel anlegen.
 
 Die Firewall fragt beim ersten Start, ob die App im Netzwerk erreichbar sein darf: für **private Netzwerke**
@@ -105,6 +105,30 @@ Die bisherige Datenbank wird dabei nicht gelöscht, sondern umbenannt.
   E-Mail und Surfen auf diesem PC.
 - Das WLAN im Geschäft mit WPA2/WPA3 schützen und für Kundinnen ein getrenntes Gäste-WLAN verwenden.
 
+## Eigenständige iPad-Version
+
+Die Kundenakte läuft auch ganz ohne Haupt-PC auf einem iPad (ab iPadOS 17.5). Funktionen und Regeln sind dieselben.
+Die Daten liegen nur auf diesem iPad, verschlüsselt mit dem Passwort, das beim Einrichten festgelegt wird.
+
+**Haupt-PC und iPad gleichen sich nicht ab.** Beide führen eigene Nummernkreise. Rechnungen deshalb immer nur auf
+einem der beiden Geräte schreiben, sonst gibt es Rechnungsnummern doppelt.
+
+- **Installieren**: Die Adresse der App in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Danach immer über das Symbol
+  öffnen. Ab dann braucht die App kein Internet. Von der Adresse kommt nur das Programm, nie Kundendaten.
+- **An Develtop**: Rechnungen → Develtop-Importdatei → „Per AirDrop senden“ → am Mac in Develtop importieren →
+  „Als übertragen markieren“.
+- **Von Develtop**: Kundenliste am Mac als CSV oder .xlsx exportieren, per AirDrop ans iPad, dann Kunden →
+  „Liste einlesen“. Bekannte Versicherungsnummern werden nicht doppelt angelegt, nur leere Felder ergänzt.
+- **Sicherung**: Einstellungen → „Sicherung senden oder speichern“. Das iPad kann nicht von selbst auf andere Geräte
+  sichern, die Übersicht erinnert nach 2 Tagen. Wird das Symbol vom Home-Bildschirm gelöscht, sind auch die Daten weg.
+- **Umzug**: Sicherungen (`.kabak`) von Haupt-PC und iPad haben dasselbe Format. Beim Einrichten „Aus einer Sicherung
+  übernehmen“ wählen, oder am Haupt-PC `npm run restore` (dort danach Benutzer mit `npm run user:add` anlegen).
+- **Sperre**: nach 10 Minuten ohne Eingabe. Nicht gespeicherte Formulare gehen dabei verloren.
+- **Updates**: Steht eine neue Version bereit, erscheint sie unter Einstellungen („Neue Programmversion aktivieren“).
+
+Bauen: `npm ci && npm run ipad` erzeugt `dist-ipad/` (statische Dateien, brauchen HTTPS). Jede Änderung in `main`
+veröffentlicht die GitHub Action „iPad-Version veröffentlichen“ automatisch.
+
 ## Technische Einstellungen (Umgebungsvariablen)
 
 | Variable | Standard | Bedeutung |
@@ -130,9 +154,11 @@ Entwicklung: `npm install`, `npm test`, `npm run dev`.
 
 ## Aufbau
 
-- `src/app.js` – API und Regeln (Nummernkreise, Status, Erinnerungen, Export, Sicherung)
+- `src/regeln.js` – Regeln für Haupt-PC und iPad (Nummernkreise, Status, Erinnerungen, Export, Import)
+- `src/app.js` – Server am Haupt-PC (Anmeldung, lokales Netz, Sicherung)
 - `src/sicherung.js` – verschlüsselte Sicherungen
 - `src/hh.js` – Develtop-Importdatei
 - `src/codes.js` – Codetabellen T1–T5, Kassen, Kostenanteile
-- `src/db.js` – Datenbankschema
+- `src/schema.js`, `src/db.js` – Datenbankschema
+- `ipad/` – eigenständige iPad-Version: dieselben Regeln ohne Server (sql.js, IndexedDB, verschlüsselt)
 - `public/` – Oberfläche (ohne Build-Schritt)

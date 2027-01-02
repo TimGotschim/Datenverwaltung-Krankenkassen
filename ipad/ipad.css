@@ -1,0 +1,16 @@
+/* Ergänzungen für die eigenständige iPad-Version */
+nav{padding-top:calc(20px + env(safe-area-inset-top));padding-left:calc(14px + env(safe-area-inset-left))}
+main{padding-top:calc(28px + env(safe-area-inset-top));padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+@media(min-width:761px){nav{position:sticky;top:0;height:100vh;height:100dvh;overflow:auto}}
+.sperre{background:var(--bg);border-radius:14px;padding:28px;width:min(440px,100%)}
+.login .sperre form{padding:0;width:100%;background:none}
+.sperre form>div,.sperre ol{margin-bottom:12px}
+.sperre .b{width:100%}
+.sperre .b+.b{margin-top:8px}
+.sperre ol{padding-left:22px}
+.sperre li{margin-bottom:8px}
+.b:disabled{opacity:.5}
+.zuord{max-height:46vh;overflow:auto;margin-bottom:12px}
+.zuord td{vertical-align:middle;word-break:break-word}
+.warnung{border-color:var(--warn);margin-top:0}
+@media(hover:none){.b.s{min-height:44px}}
